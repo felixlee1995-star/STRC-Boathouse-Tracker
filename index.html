@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>STRC Boat House Management Tracker</title>
+  
+  <!-- iOS Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="STRC Boats" />
+  <meta name="theme-color" content="#1e40af" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='%231e40af'%3E%3Crect width='512' height='512' rx='115' fill='%231e40af'/%3E%3Cpath d='M96 256c0-44.2 35.8-80 80-80h160c44.2 0 80 35.8 80 80s-35.8 80-80 80H176c-44.2 0-80-35.8-80-80z' fill='%23ffffff'/%3E%3Ccircle cx='256' cy='256' r='40' fill='%232563eb'/%3E%3Cpath d='M140 160l232 192M372 160L140 352' stroke='%2338bdf8' stroke-width='24' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif; 
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    body.wall .edit-only { display: none !important; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      @page { size: landscape; margin: 8mm; }
+    }
+    .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 12px); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3 sm:p-5 safe-top safe-bottom">
+  <div class="max-w-7xl mx-auto space-y-4">
+    
+    <!-- Top Bar -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">STRC Boat House Tracker</h1>
+          <span id="syncIndicator" class="text-[10px] uppercase tracking-wider font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Local Only
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Central shared rack layout, multi-owner shared shelves, and live fee settlements.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="openCloudModal()" class="edit-only px-3 py-2 bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 active:scale-95 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          ☁️ Cloud Sync Link
+        </button>
+        <button type="button" onclick="syncWithCloud()" title="Reload latest from cloud" class="edit-only px-2.5 py-2 bg-slate-100 border border-slate-300 hover:bg-slate-200 active:scale-95 rounded-xl text-xs sm:text-sm font-bold transition">
+          🔄 Refresh
+        </button>
+        <button type="button" onclick="openOwnerModal()" class="edit-only px-3 py-2 bg-sky-50 border border-sky-300 text-sky-800 hover:bg-sky-100 active:scale-95 rounded-xl text-xs sm:text-sm font-bold transition">
+          👤 Owner Lookup
+        </button>
+        <button type="button" onclick="openSettingsModal()" class="edit-only px-3 py-2 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 active:scale-95 rounded-xl text-xs sm:text-sm font-bold transition">
+          ⚙️ Racks
+        </button>
+        <button type="button" onclick="toggleWall()" id="btnWall" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 active:scale-95 rounded-xl text-xs sm:text-sm font-medium">Wall mode</button>
+        <button type="button" onclick="copySummary()" class="edit-only px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white active:scale-95 rounded-xl text-xs sm:text-sm font-medium">WhatsApp</button>
+        <button type="button" onclick="exportToCSV()" class="edit-only px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white active:scale-95 rounded-xl text-xs sm:text-sm font-medium">Excel</button>
+        <button type="button" onclick="openModal()" class="edit-only px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white active:scale-95 rounded-xl text-xs sm:text-sm font-bold shadow-sm shadow-blue-300">+ Add Boat</button>
+      </div>
+    </div>
+
+    <div id="banner"></div>
+
+    <!-- KPI Summary -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 edit-only">
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Boats Stored</div>
+        <div id="kpi-count" class="text-xl sm:text-2xl font-black mt-0.5 text-slate-800">0</div>
+      </div>
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Billed</div>
+        <div id="kpi-billed" class="text-xl sm:text-2xl font-black mt-0.5 text-slate-800">HK$0</div>
+      </div>
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Total Received</div>
+        <div id="kpi-collected" class="text-xl sm:text-2xl font-black text-emerald-600 mt-0.5">HK$0</div>
+      </div>
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Outstanding</div>
+        <div id="kpi-outstanding" class="text-xl sm:text-2xl font-black text-rose-600 mt-0.5">HK$0</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="edit-only flex gap-2 border-b border-slate-200 px-1">
+      <button id="tabMap" type="button" onclick="switchTab('map')" class="px-3.5 py-2.5 text-sm font-bold border-b-2 border-blue-600 text-blue-600">Visual Map</button>
+      <button id="tabList" type="button" onclick="switchTab('list')" class="px-3.5 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600">Master List & Fees</button>
+    </div>
+
+    <!-- View 1: Visual Map -->
+    <div id="viewMap" class="space-y-3">
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div id="locButtons" class="flex flex-wrap gap-1.5 sm:gap-2"></div>
+          <div class="flex items-center gap-2 w-full md:w-auto">
+            <input id="mapSearch" oninput="onSearch(this.value)" placeholder="Search boat, owner, phone..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm w-full md:w-64 bg-slate-50 focus:bg-white" />
+          </div>
+        </div>
+        <div id="searchHits"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div class="flex flex-wrap gap-2.5 text-[11px] font-semibold text-slate-600">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Paid</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Partial</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Overdue</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Unpaid</span>
+            <span class="flex items-center gap-1"><span class="px-1 bg-blue-100 text-blue-800 rounded font-mono text-[10px]">A|B</span> Shared Shelf</span>
+          </div>
+          <button type="button" onclick="openSettingsModal()" class="edit-only text-xs font-semibold text-indigo-600 hover:underline">
+            ⚙️ Customize Racks
+          </button>
+        </div>
+      </div>
+
+      <div id="stranded"></div>
+
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <div id="sideHint" class="flex justify-between text-xs font-bold text-slate-400 mb-2"></div>
+        <div id="rackGrid"></div>
+      </div>
+    </div>
+
+    <!-- View 2: Master List -->
+    <div id="viewList" class="hidden space-y-3 edit-only">
+      <div class="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap gap-2.5">
+        <input id="listSearch" oninput="onSearch(this.value)" placeholder="Search name, owner, slot..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm w-full md:w-64 bg-slate-50" />
+        <select id="locFilter" onchange="renderAll()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white font-medium">
+          <option value="">All Areas</option>
+        </select>
+        <select id="ownerFilter" onchange="onOwnerFilter(this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white font-medium">
+          <option value="">All Owners / Squads</option>
+        </select>
+        <select id="statusFilter" onchange="renderAll()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white font-medium">
+          <option value="">All Payment Status</option>
+          <option value="Paid">Paid</option>
+          <option value="Partial">Partial</option>
+          <option value="Unpaid">Unpaid</option>
+          <option value="Overdue">Overdue</option>
+        </select>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="bg-slate-100 text-slate-600 text-xs uppercase border-b">
+              <th class="py-2.5 px-3">Place</th>
+              <th class="py-2.5 px-3">Slot ID</th>
+              <th class="py-2.5 px-3">Shelf</th>
+              <th class="py-2.5 px-3">Class</th>
+              <th class="py-2.5 px-3">Boat</th>
+              <th class="py-2.5 px-3">Owner</th>
+              <th class="py-2.5 px-3">Period</th>
+              <th class="py-2.5 px-3 text-right">Fee</th>
+              <th class="py-2.5 px-3 text-right">Paid</th>
+              <th class="py-2.5 px-3 text-right">Balance</th>
+              <th class="py-2.5 px-3">Due</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3 text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100 font-medium"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <p id="footer" class="text-xs text-slate-400 text-center pb-4"></p>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="flash" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-sm w-11/12 rounded-xl bg-slate-900/95 backdrop-blur text-white px-4 py-3 shadow-2xl text-center text-sm font-semibold"></div>
+
+  <!-- MODAL 1: ADD / EDIT BOAT FORM -->
+  <div id="modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3" onclick="if(event.target.id==='modal') closeModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h2 id="modalTitle" class="text-lg font-bold text-slate-900">Add Boat & Rack Fee</h2>
+        <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-xl font-bold">&times;</button>
+      </div>
+      <form id="boatForm" onsubmit="saveRecord(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
+        <input type="hidden" id="editId" value="" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Place</label>
+          <select id="fBh" onchange="fillRacks()" class="w-full border rounded-xl px-2.5 py-1.5 bg-slate-50 font-medium"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Rack</label>
+          <select id="fRack" onchange="fillTiers()" class="w-full border rounded-xl px-2.5 py-1.5 bg-slate-50 font-medium"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Layer / Tier</label>
+          <select id="fTier" onchange="checkShelfOccupancy(); updateSentence()" class="w-full border rounded-xl px-2.5 py-1.5 bg-slate-50 font-medium"></select>
+        </div>
+
+        <!-- Share Shelf Position Selector -->
+        <div class="sm:col-span-3 bg-blue-50/80 p-2.5 rounded-xl border border-blue-200">
+          <label class="block text-xs font-extrabold text-blue-900 mb-1">Shelf Position (Share Shelf with Another Boat)</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <label class="flex flex-col items-center justify-center p-2 rounded-lg bg-white border border-blue-200 cursor-pointer text-center">
+              <input type="radio" name="fSub" value="FULL" checked onchange="updateSentence()" class="mb-1" />
+              <span class="text-xs font-bold text-slate-800">Whole Arm</span>
+              <span class="text-[10px] text-slate-400">1 Big Boat</span>
+            </label>
+            <label class="flex flex-col items-center justify-center p-2 rounded-lg bg-white border border-blue-200 cursor-pointer text-center">
+              <input type="radio" name="fSub" value="A" onchange="updateSentence()" class="mb-1" />
+              <span class="text-xs font-bold text-slate-800">Side A</span>
+              <span class="text-[10px] text-slate-400">Left / Inner</span>
+            </label>
+            <label class="flex flex-col items-center justify-center p-2 rounded-lg bg-white border border-blue-200 cursor-pointer text-center">
+              <input type="radio" name="fSub" value="B" onchange="updateSentence()" class="mb-1" />
+              <span class="text-xs font-bold text-slate-800">Side B</span>
+              <span class="text-[10px] text-slate-400">Right / Outer</span>
+            </label>
+          </div>
+          <div id="shelfStatusMsg" class="text-[11px] text-blue-800 font-semibold mt-1.5"></div>
+        </div>
+
+        <p id="placeSentence" class="sm:col-span-3 text-xs font-bold text-blue-800"></p>
+        <p id="placeWarn" class="sm:col-span-3 text-xs font-bold text-rose-700"></p>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Class</label>
+          <select id="fClass" onchange="updateSentence()" class="w-full border rounded-xl px-2.5 py-1.5 bg-slate-50 font-bold">
+            <option>1x</option><option>2x</option><option>2-</option><option>4x</option><option>4-</option><option>4+</option><option>8+</option><option>C1x</option><option>C2x</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Boat Name</label>
+          <input id="fName" required class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Brand</label>
+          <input id="fBrand" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Owner / Squad</label>
+          <input id="fOwner" required class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Phone</label>
+          <input id="fPhone" type="tel" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Period</label>
+          <input id="fPeriod" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Fee (HK$)</label>
+          <input id="fFee" type="number" min="0" step="0.01" required class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Already Paid (HK$)</label>
+          <input id="fPaid" type="number" min="0" step="0.01" value="0" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Due Date</label>
+          <input id="fDue" type="date" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">+ Payment Today</label>
+          <input id="fAdd" type="number" min="0" step="0.01" value="0" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Pay Date</label>
+          <input id="fPayDate" type="date" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Receipt / FPS Ref</label>
+          <input id="fRef" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <label class="sm:col-span-3 flex items-center gap-2 text-xs font-bold text-slate-700 py-1">
+          <input id="fCover" type="checkbox" class="w-4 h-4 rounded" /> Cover checked (outdoor boats)
+        </label>
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Notes</label>
+          <input id="fNotes" class="w-full border rounded-xl px-2.5 py-1.5" />
+        </div>
+        <div id="history" class="sm:col-span-3 text-xs text-slate-500"></div>
+        <div class="sm:col-span-3 flex justify-between pt-3 border-t border-slate-100">
+          <button id="btnDelete" type="button" onclick="deleteCurrent()" class="hidden text-rose-600 font-bold hover:underline">Remove Boat</button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 rounded-xl font-semibold">Cancel</button>
+            <button class="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: RACK SETTINGS -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3" onclick="if(event.target.id==='settingsModal') closeSettingsModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3 pb-2 border-b">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">⚙️ Boathouse & Rack Settings</h2>
+          <p class="text-xs text-slate-500">Add or rename sheds and rack arm levels.</p>
+        </div>
+        <button type="button" onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-xl font-bold">&times;</button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div id="settingsTabs" class="flex flex-wrap gap-1.5"></div>
+        <button type="button" onclick="addNewShed()" class="px-2.5 py-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs rounded-xl">+ Add Shed</button>
+      </div>
+      <div id="settingsShedBody" class="space-y-4"></div>
+      <div class="mt-5 pt-3 border-t flex justify-between items-center">
+        <button type="button" onclick="resetToFactoryLayout()" class="text-xs text-rose-600 hover:underline">Reset Layout</button>
+        <button type="button" onclick="closeSettingsModal()" class="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl text-sm">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: OWNER FLEET LOOKUP -->
+  <div id="ownerModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3" onclick="if(event.target.id==='ownerModal') closeOwnerModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-2">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">👤 Owner Fleet & Fee Lookup</h2>
+          <p class="text-xs text-slate-500">Track how many boats each owner has in the boathouse.</p>
+        </div>
+        <button type="button" onclick="closeOwnerModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-xl font-bold">&times;</button>
+      </div>
+      <input id="ownerSearchInput" oninput="renderOwnerList(this.value)" placeholder="Search owner name or squad..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-50 my-2" />
+      <div id="ownerListContainer" class="space-y-2.5 mt-3"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: CLOUD SYNC SETTINGS -->
+  <div id="cloudModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3" onclick="if(event.target.id==='cloudModal') closeCloudModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-lg font-bold text-slate-900">☁️ Live Cloud Synchronization</h2>
+        <button type="button" onclick="closeCloudModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-xl font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed mb-3">Paste your Google Apps Script Web App URL below so all staff devices sync to the same live boathouse sheet.</p>
+      
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Google Web App URL</label>
+          <input id="cloudUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono bg-slate-50" />
+        </div>
+
+        <div class="flex gap-2">
+          <button type="button" onclick="saveCloudUrl()" class="flex-1 py-2 px-3 bg-blue-600 text-white rounded-xl text-xs font-bold shadow">
+            Save & Connect
+          </button>
+          <button type="button" onclick="pushToCloudNow()" class="py-2 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold shadow">
+            Push Local Data
+          </button>
+        </div>
+
+        <div class="pt-2 border-t text-[11px] text-slate-400 space-y-1">
+          <p>• Once connected, any save automatically uploads to your sheet.</p>
+          <p>• Opening the link pulls the newest database from the cloud.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var KEY = "strc-boathouse-v12-cloud";
+    var CLOUD_KEY = "strc-cloud-api-url";
+    var cloudUrl = localStorage.getItem(CLOUD_KEY) || "";
+
+    var currentLoc = "BH1";
+    var settingsLoc = "BH1";
+    var tab = "map";
+    var wall = false;
+    var q = "";
+    var selectedOwnerFilter = "";
+    var highlight = "";
+    var exampleMode = true;
+    var hideBanner = false;
+
+    function defaultLayout() {
+      return [
+        { id: "BH1", name: "Boathouse 1", outdoor: false, racks: [
+          { id: "R1", layers: 6 }, { id: "R2", layers: 6 }, { id: "R3", layers: 6 }, { id: "R4", layers: 5 }, { id: "R5", layers: 5 }
+        ]},
+        { id: "BH2", name: "Boathouse 2", outdoor: false, racks: [
+          { id: "R1", layers: 6 }, { id: "R2", layers: 5 }, { id: "R3", layers: 5 }, { id: "R4", layers: 5 }, { id: "R5", layers: 6 }
+        ]},
+        { id: "BH3", name: "Boathouse 3", outdoor: false, racks: [
+          { id: "R1", layers: 5 }, { id: "R2", layers: 5 }, { id: "R3", layers: 5 }, { id: "R4", layers: 6 }
+        ]},
+        { id: "OUT", name: "Outdoor", outdoor: true, racks: [
+          { id: "OR1", layers: 4 }, { id: "OR2", layers: 4 }, { id: "OR3", layers: 3 }, { id: "OR4", layers: 6 }
+        ]}
+      ];
+    }
+    var layout = defaultLayout();
+    var boats = [];
+
+    function todayStr() {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function periodNow() {
+      var d = new Date();
+      return d.getFullYear() + " Q" + (Math.floor(d.getMonth() / 3) + 1);
+    }
+    function hk(n) {
+      return "HK$" + (Number(n) || 0).toLocaleString("en-HK");
+    }
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function uid() { return "b" + Math.random().toString(36).slice(2, 8); }
+    function locById(id) { return layout.filter(function (l) { return l.id === id; })[0]; }
+    function rackById(loc, id) { return loc.racks.filter(function (r) { return r.id === id; })[0]; }
+    function tierNum(t) { return Number(String(t).replace("T", "")) || 1; }
+    function rackName(loc, rack) { return rack.id; }
+
+    function sideName(loc, rack) {
+      if (!loc.racks || loc.racks.length === 0) return "";
+      if (rack.id === loc.racks[0].id) return "Left";
+      if (rack.id === loc.racks[loc.racks.length - 1].id) return "Right";
+      return "";
+    }
+    function tierWords(layers, n) {
+      if (n === 1) return "T1 Bottom / floor";
+      if (n === layers) return "T" + n + " Top";
+      if (n === 6) return "T6 Highest";
+      return "T" + n;
+    }
+    function subSlotWord(sub) {
+      if (sub === "A") return "Side A (Left)";
+      if (sub === "B") return "Side B (Right)";
+      return "Whole Shelf";
+    }
+    function placeLine(b) {
+      var loc = locById(b.bh);
+      var rack = loc && rackById(loc, b.rack);
+      var subTxt = (b.sub && b.sub !== "FULL") ? " · " + subSlotWord(b.sub) : "";
+      if (!loc || !rack) return b.bh + " " + b.rack + " " + b.tier + subTxt;
+      return loc.name + " · " + rackName(loc, rack) + " · " + tierWords(rack.layers, tierNum(b.tier)) + subTxt;
+    }
+    function slotId(b) { 
+      var suffix = (b.sub && b.sub !== "FULL") ? "-" + b.sub : "";
+      return b.bh + "-" + b.rack + "-" + b.tier + suffix; 
+    }
+    function balance(b) { return (Number(b.fee) || 0) - (Number(b.paid) || 0); }
+    function baseStatus(b) {
+      var fee = Number(b.fee) || 0;
+      var paid = Number(b.paid) || 0;
+      if (fee <= 0) return "No fee";
+      if (paid >= fee) return "Paid";
+      if (b.dueDate && b.dueDate < todayStr()) return "Overdue";
+      if (paid > 0) return "Partial";
+      return "Unpaid";
+    }
+    function statusText(b) {
+      if (baseStatus(b) === "Overdue" && Number(b.paid) > 0) return "Overdue · part paid";
+      return baseStatus(b);
+    }
+    function tone(st) {
+      if (st === "Paid") return "bg-emerald-50 border-emerald-300";
+      if (st === "Partial") return "bg-amber-50 border-amber-300";
+      if (st === "Overdue") return "bg-rose-50 border-rose-300";
+      return "bg-slate-50 border-slate-300";
+    }
+    function heavyHigh(b) {
+      return ["8+", "4x", "4+", "4-"].indexOf(b.boatClass) !== -1 && tierNum(b.tier) >= 5;
+    }
+    function matches(b) {
+      if (selectedOwnerFilter && b.owner !== selectedOwnerFilter) return false;
+      var query = q.trim().toLowerCase();
+      if (!query) return true;
+      var loc = locById(b.bh);
+      var hay = [b.boatName, b.owner, b.contact, b.boatClass, b.brand, b.notes, slotId(b), placeLine(b), loc ? loc.name : ""].join(" ").toLowerCase();
+      return query.split(/\s+/).every(function (p) { return hay.indexOf(p) !== -1; });
+    }
+
+    function seed() {
+      return [
+        { id: "b1", bh: "BH1", rack: "R1", tier: "T1", sub: "FULL", boatClass: "8+", boatName: "Harbour Spirit", brand: "Empacher", owner: "Senior Men", contact: "9123-0001", period: "2026 Q4", fee: 3200, paid: 3200, dueDate: "2026-11-15", payDate: "2026-11-10", ref: "Bank #4421", notes: "", cover: false, payments: [{ date: "2026-11-10", amount: 3200, ref: "Bank #4421" }] },
+        { id: "b2a", bh: "BH1", rack: "R1", tier: "T2", sub: "A", boatClass: "1x", boatName: "Kingfisher", brand: "Filippi", owner: "David Wong", contact: "9876-5432", period: "2026 Q4", fee: 900, paid: 900, dueDate: "2026-11-30", payDate: "2026-11-18", ref: "FPS #9910", notes: "Shares T2 Side A", cover: false, payments: [{ date: "2026-11-18", amount: 900, ref: "FPS #9910" }] },
+        { id: "b2b", bh: "BH1", rack: "R1", tier: "T2", sub: "B", boatClass: "1x", boatName: "Silver Arrow", brand: "Hudson", owner: "Chloe Chan", contact: "9222-3344", period: "2026 Q4", fee: 900, paid: 0, dueDate: "2026-11-30", payDate: "", ref: "", notes: "Shares T2 Side B", cover: false, payments: [] },
+        { id: "b3", bh: "BH1", rack: "R3", tier: "T4", sub: "FULL", boatClass: "2x", boatName: "Twin Blade", brand: "Hudson", owner: "Sarah Lee", contact: "6123-4488", period: "2026 Q4", fee: 1400, paid: 700, dueDate: "2026-11-30", payDate: "2026-11-05", ref: "FPS #8812", notes: "", cover: false, payments: [{ date: "2026-11-05", amount: 700, ref: "FPS #8812" }] },
+        { id: "b4", bh: "BH1", rack: "R2", tier: "T6", sub: "FULL", boatClass: "1x", boatName: "Swift Arrow", brand: "Swift", owner: "Alex Tam", contact: "9001-2233", period: "2026 Q4", fee: 900, paid: 0, dueDate: "2026-11-01", payDate: "", ref: "", notes: "", cover: false, payments: [] },
+        { id: "b5", bh: "BH1", rack: "R4", tier: "T1", sub: "FULL", boatClass: "8+", boatName: "Dragon", brand: "WinTech", owner: "Senior Men", contact: "9123-0001", period: "2026 Q4", fee: 3200, paid: 0, dueDate: "2026-12-05", payDate: "", ref: "", notes: "", cover: false, payments: [] },
+        { id: "b6", bh: "BH2", rack: "R5", tier: "T6", sub: "FULL", boatClass: "4x", boatName: "Summit", brand: "Filippi", owner: "Mixed Crew", contact: "9555-0101", period: "2026 Q4", fee: 2200, paid: 0, dueDate: "2026-12-01", payDate: "", ref: "", notes: "Move down when a floor shelf is free", cover: false, payments: [] },
+        { id: "b7", bh: "BH3", rack: "R4", tier: "T6", sub: "FULL", boatClass: "1x", boatName: "Blue Heron", brand: "Empacher", owner: "Michelle Ho", contact: "9444-1122", period: "2026 Q4", fee: 900, paid: 0, dueDate: "2026-11-10", payDate: "", ref: "", notes: "", cover: false, payments: [] },
+        { id: "b8", bh: "OUT", rack: "OR1", tier: "T1", sub: "FULL", boatClass: "C2x", boatName: "Open Water", brand: "LiteBoat", owner: "David Wong", contact: "9876-5432", period: "2026 Q4", fee: 800, paid: 0, dueDate: "2026-11-18", payDate: "", ref: "", notes: "Needs cover", cover: false, payments: [] },
+        { id: "b9", bh: "OUT", rack: "OR4", tier: "T6", sub: "FULL", boatClass: "1x", boatName: "Breeze", brand: "Filippi", owner: "Tom Ng", contact: "9120-6767", period: "2026 Q4", fee: 700, paid: 700, dueDate: "2026-11-30", payDate: "2026-11-03", ref: "FPS #7002", notes: "", cover: true, payments: [{ date: "2026-11-03", amount: 700, ref: "FPS #7002" }] }
+      ];
+    }
+
+    function updateSyncStatus() {
+      var el = document.getElementById("syncIndicator");
+      if (!cloudUrl) {
+        el.className = "text-[10px] uppercase tracking-wider font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full flex items-center gap-1";
+        el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Local Only';
+      } else {
+        el.className = "text-[10px] uppercase tracking-wider font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1";
+        el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Cloud Connected';
+      }
+    }
+
+    function save() {
+      var payload = { boats: boats, layout: layout, exampleMode: exampleMode, hideBanner: hideBanner, lastModified: new Date().toISOString() };
+      try {
+        localStorage.setItem(KEY, JSON.stringify(payload));
+        document.getElementById("footer").textContent = cloudUrl ? "Synced to Cloud Google Sheet." : "Saved in this browser only. Connect Cloud Sync for team sharing.";
+      } catch (e) {}
+
+      if (cloudUrl) {
+        pushToCloud(payload);
+      }
+    }
+
+    function pushToCloud(dataObj) {
+      if (!cloudUrl) return;
+      fetch(cloudUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dataObj)
+      }).then(function() {
+        flash("☁️ Synced to Google Sheet!");
+      }).catch(function() {
+        flash("⚠️ Cloud sync error. Saved locally.");
+      });
+    }
+
+    function syncWithCloud(silent) {
+      if (!cloudUrl) {
+        if (!silent) openCloudModal();
+        return;
+      }
+      fetch(cloudUrl + "?t=" + new Date().getTime())
+        .then(function(res){ return res.json(); })
+        .then(function(data) {
+          if (data && data.boats && data.layout) {
+            boats = data.boats;
+            layout = data.layout;
+            exampleMode = !!data.exampleMode;
+            try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){}
+            renderAll();
+            if (!silent) flash("🔄 Loaded newest data from Google Sheet!");
+          }
+        })
+        .catch(function(err) {
+          if (!silent) flash("⚠️ Could not load from Google Sheet. Using local data.");
+        });
+    }
+
+    function init() {
+      try {
+        var raw = localStorage.getItem(KEY);
+        if (raw) {
+          var data = JSON.parse(raw);
+          boats = data.boats || [];
+          boats.forEach(function(b){ if (!b.sub) b.sub = "FULL"; });
+          layout = data.layout || defaultLayout();
+          exampleMode = !!data.exampleMode;
+          hideBanner = !!data.hideBanner;
+          if (!layout.some(function(l){ return l.id === currentLoc; })) currentLoc = layout[0].id;
+        } else {
+          boats = seed();
+          layout = defaultLayout();
+          exampleMode = true;
+        }
+      } catch (e) {
+        boats = seed();
+        layout = defaultLayout();
+      }
+      updateSyncStatus();
+      if (cloudUrl) syncWithCloud(true);
+    }
+
+    function switchTab(next) {
+      tab = next;
+      document.getElementById("viewMap").classList.toggle("hidden", next !== "map" && !wall);
+      document.getElementById("viewList").classList.toggle("hidden", next !== "list" || wall);
+      document.getElementById("tabMap").className = "px-3.5 py-2.5 text-sm font-bold border-b-2 " + (next === "map" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-400 hover:text-slate-600");
+      document.getElementById("tabList").className = "px-3.5 py-2.5 text-sm font-bold border-b-2 " + (next === "list" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-400 hover:text-slate-600");
+    }
+
+    function toggleWall() {
+      wall = !wall;
+      document.body.classList.toggle("wall", wall);
+      document.getElementById("btnWall").textContent = wall ? "Back" : "Wall mode";
+      if (wall) switchTab("map");
+      renderAll();
+    }
+
+    function onSearch(v) {
+      q = v;
+      document.getElementById("mapSearch").value = v;
+      document.getElementById("listSearch").value = v;
+      renderAll();
+    }
+
+    function onOwnerFilter(v) {
+      selectedOwnerFilter = v;
+      renderAll();
+    }
+
+    function filterByOwner(ownerName) {
+      selectedOwnerFilter = ownerName;
+      document.getElementById("ownerFilter").value = ownerName;
+      switchTab("list");
+      renderAll();
+      closeOwnerModal();
+    }
+
+    function selectLoc(id) {
+      currentLoc = id;
+      highlight = "";
+      renderAll();
+    }
+
+    function jumpTo(id) {
+      var b = boats.filter(function (x) { return x.id === id; })[0];
+      if (!b) return;
+      currentLoc = b.bh;
+      highlight = id;
+      switchTab("map");
+      closeOwnerModal();
+      renderAll();
+      setTimeout(function () {
+        var el = document.getElementById("card-" + id);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 50);
+    }
+
+    function renderBanner() {
+      var el = document.getElementById("banner");
+      if (!exampleMode || hideBanner || wall) { el.innerHTML = ""; return; }
+      el.innerHTML = '<div class="rounded-2xl border border-amber-300 bg-amber-50 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm"><div><span class="font-bold text-amber-900">Sample fleet loaded.</span> <span class="text-amber-800">Rack 1 Tier 2 demonstrates 2 owners sharing one shelf. Connect Cloud Sync so staff can edit together.</span></div><div class="flex gap-2"><button type="button" onclick="clearSamples()" class="px-3 py-1.5 rounded-xl bg-amber-700 text-white font-bold text-xs hover:bg-amber-800">Clear Samples</button><button type="button" onclick="hideNote()" class="px-3 py-1.5 rounded-xl bg-white border text-xs font-semibold">Dismiss</button></div></div>';
+    }
+
+    function renderLocButtons() {
+      var html = layout.map(function (loc) {
+        var used = boats.filter(function (b) { return b.bh === loc.id; }).length;
+        var on = currentLoc === loc.id;
+        var cls = on ? (loc.outdoor ? "bg-amber-500 text-white border-amber-500 shadow-sm" : "bg-blue-600 text-white border-blue-600 shadow-sm") : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50";
+        return '<button type="button" onclick="selectLoc(\'' + loc.id + '\')" class="px-3 py-1.5 sm:py-2 rounded-xl border text-xs sm:text-sm text-left transition ' + cls + '"><div class="font-bold">' + esc(loc.name) + '</div><div class="text-[10px] sm:text-xs opacity-90">' + used + " boats</div></button>";
+      }).join("");
+      document.getElementById("locButtons").innerHTML = html;
+
+      var filter = document.getElementById("locFilter");
+      var current = filter.value;
+      filter.innerHTML = '<option value="">All Areas</option>' + layout.map(function (loc) {
+        return '<option value="' + loc.id + '">' + esc(loc.name) + "</option>";
+      }).join("");
+      filter.value = current;
+
+      var ownerFilter = document.getElementById("ownerFilter");
+      var distinctOwners = [];
+      boats.forEach(function(b){
+        if (b.owner && distinctOwners.indexOf(b.owner) === -1) distinctOwners.push(b.owner);
+      });
+      distinctOwners.sort();
+      var curOwner = selectedOwnerFilter;
+      ownerFilter.innerHTML = '<option value="">All Owners / Squads (' + distinctOwners.length + ')</option>' + distinctOwners.map(function(o){
+        var cnt = boats.filter(function(b){ return b.owner === o; }).length;
+        return '<option value="' + esc(o) + '">' + esc(o) + ' (' + cnt + ' boats)</option>';
+      }).join("");
+      ownerFilter.value = curOwner;
+    }
+
+    function renderKPIs() {
+      var billed = boats.reduce(function (s, b) { return s + (Number(b.fee) || 0); }, 0);
+      var collected = boats.reduce(function (s, b) { return s + (Number(b.paid) || 0); }, 0);
+      document.getElementById("kpi-count").textContent = boats.length;
+      document.getElementById("kpi-billed").textContent = hk(billed);
+      document.getElementById("kpi-collected").textContent = hk(collected);
+      document.getElementById("kpi-outstanding").textContent = hk(Math.max(0, billed - collected));
+    }
+
+    function renderSearchHits() {
+      var box = document.getElementById("searchHits");
+      if (selectedOwnerFilter) {
+        var ownerBoats = boats.filter(function(b){ return b.owner === selectedOwnerFilter; });
+        box.innerHTML = '<div class="flex items-center gap-2 p-2 bg-sky-50 border border-sky-200 rounded-xl text-xs text-sky-900"><span class="font-bold">Filtering: ' + esc(selectedOwnerFilter) + ' (' + ownerBoats.length + ' boats)</span><button type="button" onclick="onOwnerFilter(\'\')" class="text-[10px] bg-white border border-sky-300 rounded px-2 py-0.5 font-bold text-sky-800">Clear</button></div>';
+        return;
+      }
+      if (q.trim().length < 2) { box.innerHTML = ""; return; }
+      var found = boats.filter(matches);
+      if (!found.length) {
+        box.innerHTML = '<p class="text-xs text-slate-400">No boats found matching search.</p>';
+        return;
+      }
+      box.innerHTML = '<div class="flex flex-wrap gap-1.5">' + found.slice(0, 6).map(function (b) {
+        return '<button type="button" onclick="jumpTo(\'' + b.id + '\')" class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-900 border border-blue-200 text-xs font-semibold">' + esc(b.boatName) + " · " + esc(placeLine(b)) + "</button>";
+      }).join("") + "</div>";
+    }
+
+    function renderStranded() {
+      var bad = boats.filter(function (b) {
+        var loc = locById(b.bh);
+        var rack = loc && rackById(loc, b.rack);
+        return !rack || tierNum(b.tier) > rack.layers;
+      });
+      var el = document.getElementById("stranded");
+      if (!bad.length || wall) { el.innerHTML = ""; return; }
+      el.innerHTML = '<div class="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs"><div class="font-bold text-rose-800">Warning: Boats on lowered or missing racks</div>' + bad.map(function (b) {
+        return '<button type="button" class="block mt-1 text-rose-800 underline text-left font-semibold" onclick="editRecord(\'' + b.id + '\')">' + esc(b.boatName) + " sits at " + esc(slotId(b)) + " (Tap to reassign)</button>";
+      }).join("") + "</div>";
+    }
+
+    function singleBoatCardInner(b) {
+      var st = baseStatus(b);
+      var left = Math.max(0, balance(b));
+      var hot = highlight === b.id || (q.trim().length >= 2 && matches(b)) || (selectedOwnerFilter && b.owner === selectedOwnerFilter);
+      var box = wall ? "bg-white border-slate-300" : tone(st);
+      var money = wall ? "" : '<div class="mt-0.5 text-[11px] font-bold truncate ' + (left > 0 ? "text-rose-700" : "text-emerald-700") + '">' + esc(statusText(b)) + (left > 0 ? " · " + hk(left) : "") + "</div>";
+      var warn = !wall && heavyHigh(b) ? '<div class="text-[10px] font-black text-rose-800">Move down</div>' : "";
+      var cover = !wall && b.bh === "OUT" ? '<div class="text-[10px] ' + (b.cover ? "text-emerald-800" : "text-amber-800 font-bold") + '">' + (b.cover ? "Covered" : "No cover") + "</div>" : "";
+      var sideBadge = (b.sub && b.sub !== "FULL") ? '<span class="text-[9px] font-black px-1 rounded bg-blue-100 text-blue-800 border border-blue-200">Side ' + b.sub + '</span>' : '';
+
+      return '<button type="button" id="card-' + b.id + '" onclick="editRecord(\'' + b.id + '\')" class="w-full text-left min-h-[104px] h-full rounded-xl border p-2 shadow-sm transition active:scale-[0.98] flex flex-col justify-between ' + box + (hot ? " ring-4 ring-sky-500" : "") + '">' +
+        '<div>' +
+          '<div class="flex justify-between items-start gap-1">' +
+            '<span class="text-[10px] font-mono text-slate-500 font-bold truncate">' + esc(slotId(b)) + '</span>' +
+            '<div class="flex gap-0.5">' + sideBadge + '<span class="text-[9px] font-bold px-1 rounded bg-white border border-slate-200">' + esc(b.boatClass) + '</span></div>' +
+          '</div>' +
+          '<div class="font-extrabold text-xs mt-1 leading-tight text-slate-900 truncate" title="' + esc(b.boatName) + '">' + esc(b.boatName) + '</div>' +
+          '<div class="text-[11px] text-slate-600 truncate font-semibold" title="' + esc(b.owner) + '">' + esc(b.owner) + '</div>' +
+        '</div>' +
+        '<div>' + money + warn + cover + '</div>' +
+      '</button>';
+    }
+
+    function emptyHalfHTML(locId, rackId, tier, subLabel) {
+      if (wall) return '<div class="min-h-[104px] h-full rounded-xl border border-dashed border-slate-300 text-slate-400 text-xs flex items-center justify-center">Empty</div>';
+      return '<button type="button" onclick="openModal(\'' + locId + '\',\'' + rackId + '\',\'T' + tier + '\',\'' + subLabel + '\')" class="w-full min-h-[104px] h-full rounded-xl border border-dashed border-slate-300 bg-white hover:bg-blue-50 text-slate-400 text-xs transition p-1 flex flex-col items-center justify-center active:scale-95">' +
+        '<span class="font-semibold text-slate-500">Side ' + subLabel + '</span><span class="text-blue-700 font-bold mt-0.5">+ Add</span>' +
+      '</button>';
+    }
+
+    function emptyFullHTML(locId, rackId, tier) {
+      if (wall) return '<div class="min-h-[104px] rounded-xl border border-dashed border-slate-300 text-slate-400 text-sm flex items-center justify-center">Empty</div>';
+      return '<div class="min-h-[104px] h-full rounded-xl border border-dashed border-slate-300 bg-white p-1.5 flex flex-col justify-between">' +
+        '<div class="text-[10px] text-slate-400 text-center font-bold uppercase tracking-wider">Empty Shelf</div>' +
+        '<div class="grid grid-cols-2 gap-1">' +
+          '<button type="button" onclick="openModal(\'' + locId + '\',\'' + rackId + '\',\'T' + tier + '\',\'FULL\')" class="col-span-2 py-1 rounded-lg bg-slate-50 hover:bg-blue-50 text-blue-700 font-bold text-xs border border-slate-200 active:scale-95">+ 1 Boat</button>' +
+          '<button type="button" onclick="openModal(\'' + locId + '\',\'' + rackId + '\',\'T' + tier + '\',\'A\')" class="py-1 rounded-lg bg-slate-50 hover:bg-sky-50 text-sky-800 text-[11px] font-bold border border-slate-200 active:scale-95">+ Side A</button>' +
+          '<button type="button" onclick="openModal(\'' + locId + '\',\'' + rackId + '\',\'T' + tier + '\',\'B\')" class="py-1 rounded-lg bg-slate-50 hover:bg-sky-50 text-sky-800 text-[11px] font-bold border border-slate-200 active:scale-95">+ Side B</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderGrid() {
+      var loc = locById(currentLoc);
+      if (!loc || !loc.racks || loc.racks.length === 0) {
+        document.getElementById("rackGrid").innerHTML = '<div class="p-8 text-center text-slate-500">No racks configured. Tap <button type="button" onclick="openSettingsModal()" class="text-blue-600 underline font-bold">Rack Settings</button> to add one.</div>';
+        document.getElementById("sideHint").innerHTML = "";
+        return;
+      }
+      var max = Math.max.apply(null, loc.racks.map(function (r) { return r.layers; }));
+      document.getElementById("sideHint").innerHTML = "<span>← " + (loc.outdoor ? "Left (facing racks)" : "Left side") + "</span><span>" + (loc.outdoor ? "Right" : "Right side") + " →</span>";
+      var cols = "80px repeat(" + loc.racks.length + ", minmax(170px, 1fr))";
+      var html = '<div class="grid gap-2" style="grid-template-columns:' + cols + ";min-width:" + (90 + loc.racks.length * 180) + 'px">';
+      html += '<div class="text-xs font-bold text-slate-400 flex items-end pb-1">Tier</div>';
+      
+      loc.racks.forEach(function (r) {
+        var options = [2, 3, 4, 5, 6, 7].map(function (n) {
+          return '<option value="' + n + '" ' + (n === r.layers ? "selected" : "") + ">" + n + "</option>";
+        }).join("");
+        html += '<div class="rounded-xl border px-2 py-2 text-center ' + (loc.outdoor ? "bg-amber-50 border-amber-200" : "bg-slate-100 border-slate-200") + '"><div class="font-extrabold text-sm text-slate-800">' + esc(rackName(loc, r)) + '</div><div class="text-[10px] text-slate-400 font-bold">' + esc(sideName(loc, r)) + '</div>' + (wall ? '<div class="text-xs">' + r.layers + ' layers</div>' : '<label class="edit-only text-[11px] font-bold text-slate-600 mt-1 block">Layers <select class="border rounded-md px-1 py-0.5 bg-white text-xs font-bold" onchange="setLayers(\'' + loc.id + '\',\'' + r.id + '\', this.value)">' + options + "</select></label>") + "</div>";
+      });
+
+      for (var t = max; t >= 1; t--) {
+        html += '<div class="rounded-xl bg-slate-50 border border-slate-200 px-2 py-2 text-xs font-bold flex flex-col justify-center"><div>T' + t + '</div><div class="text-slate-400 font-medium text-[10px]">' + (t === max ? "Top" : t === 1 ? "Floor" : "") + "</div></div>";
+        loc.racks.forEach(function (r) {
+          if (t > r.layers) {
+            html += '<div class="min-h-[104px] rounded-xl bg-slate-200/60 border border-slate-200 text-slate-400 text-xs flex items-center justify-center font-medium">No shelf</div>';
+          } else {
+            var onShelf = boats.filter(function (x) { return x.bh === loc.id && x.rack === r.id && x.tier === "T" + t; });
+            if (onShelf.length === 0) {
+              html += emptyFullHTML(loc.id, r.id, t);
+            } else if (onShelf.length === 1 && (!onShelf[0].sub || onShelf[0].sub === "FULL")) {
+              html += singleBoatCardInner(onShelf[0]);
+            } else {
+              var boatA = onShelf.filter(function(x){ return x.sub === "A"; })[0];
+              var boatB = onShelf.filter(function(x){ return x.sub === "B"; })[0];
+              html += '<div class="grid grid-cols-2 gap-1 min-h-[104px]">';
+              html += boatA ? singleBoatCardInner(boatA) : emptyHalfHTML(loc.id, r.id, t, "A");
+              html += boatB ? singleBoatCardInner(boatB) : emptyHalfHTML(loc.id, r.id, t, "B");
+              html += '</div>';
+            }
+          }
+        });
+      }
+      html += "</div>";
+      document.getElementById("rackGrid").innerHTML = html;
+    }
+
+    function badge(st) {
+      var map = { Paid: "bg-emerald-100 text-emerald-800", Partial: "bg-amber-100 text-amber-800", Overdue: "bg-rose-100 text-rose-800", Unpaid: "bg-slate-100 text-slate-700", "No fee": "bg-slate-100 text-slate-500" };
+      return '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ' + (map[st] || map.Unpaid) + '">' + esc(st) + "</span>";
+    }
+
+    function renderTable() {
+      var locF = document.getElementById("locFilter").value;
+      var stF = document.getElementById("statusFilter").value;
+      var rows = boats.filter(function (b) {
+        if (locF && b.bh !== locF) return false;
+        if (stF && baseStatus(b) !== stF) return false;
+        return matches(b);
+      });
+      document.getElementById("tableBody").innerHTML = rows.map(function (b) {
+        var left = Math.max(0, balance(b));
+        var phone = String(b.contact || "").replace(/[^\d+]/g, "");
+        var subBadge = (b.sub && b.sub !== "FULL") ? '<span class="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-extrabold">Side ' + b.sub + '</span>' : '<span class="text-xs text-slate-400">Whole</span>';
+
+        return "<tr class=\"hover:bg-slate-50\"><td class=\"py-2.5 px-3 font-semibold\">" + esc(placeLine(b)) + "</td><td class=\"py-2.5 px-3 font-mono font-bold text-blue-700\">" + esc(slotId(b)) + "</td><td class=\"py-2.5 px-3\">" + subBadge + "</td><td class=\"py-2.5 px-3 font-bold\">" + esc(b.boatClass) + "</td><td class=\"py-2.5 px-3\"><div class=\"font-bold text-slate-900\">" + esc(b.boatName) + "</div><div class=\"text-xs text-slate-400 font-normal\">" + esc(b.brand || "") + (heavyHigh(b) ? " · move down" : "") + "</div></td><td class=\"py-2.5 px-3\"><button type=\"button\" onclick=\"filterByOwner('" + esc(b.owner) + "')\" class=\"font-bold text-slate-900 hover:text-blue-700 hover:underline text-left\">" + esc(b.owner) + "</button><div class=\"text-xs font-normal\">" + (phone ? '<a class="text-blue-700 hover:underline" href="tel:' + phone + '">' + esc(b.contact) + "</a>" : "") + "</div></td><td class=\"py-2.5 px-3 text-xs\">" + esc(b.period || "") + "</td><td class=\"py-2.5 px-3 text-right font-bold\">" + hk(b.fee) + "</td><td class=\"py-2.5 px-3 text-right text-emerald-700 font-bold\">" + hk(b.paid) + "</td><td class=\"py-2.5 px-3 text-right font-black " + (left > 0 ? "text-rose-600" : "") + "\">" + hk(left) + "</td><td class=\"py-2.5 px-3 text-xs font-semibold\">" + esc(b.dueDate || "") + "</td><td class=\"py-2.5 px-3\">" + badge(baseStatus(b)) + "</td><td class=\"py-2.5 px-3 text-center\"><button type=\"button\" class=\"text-blue-700 hover:underline text-xs font-bold\" onclick=\"editRecord('" + b.id + "')\">Edit</button></td></tr>";
+      }).join("");
+    }
+
+    function renderAll() {
+      renderBanner();
+      renderLocButtons();
+      renderKPIs();
+      renderSearchHits();
+      renderStranded();
+      renderGrid();
+      renderTable();
+      if (wall) document.getElementById("viewMap").classList.remove("hidden");
+    }
+
+    function setLayers(locId, rackId, n) {
+      n = Number(n);
+      var loc = locById(locId);
+      var rack = rackById(loc, rackId);
+      var stuck = boats.filter(function (b) { return b.bh === locId && b.rack === rackId && tierNum(b.tier) > n; });
+      if (stuck.length && !confirm(stuck.map(function (b) { return b.boatName; }).join(", ") + " sit above " + n + " layers. Lower anyway?")) {
+        renderGrid();
+        return;
+      }
+      rack.layers = n;
+      save();
+      renderAll();
+    }
+
+    /* ----------------- OWNER LOOKUP LOGIC ----------------- */
+    function openOwnerModal() {
+      document.getElementById("ownerSearchInput").value = "";
+      renderOwnerList("");
+      document.getElementById("ownerModal").classList.remove("hidden");
+    }
+    function closeOwnerModal() {
+      document.getElementById("ownerModal").classList.add("hidden");
+    }
+
+    function renderOwnerList(filterTerm) {
+      var term = (filterTerm || "").trim().toLowerCase();
+      var map = {};
+      boats.forEach(function(b) {
+        var o = b.owner || "Unknown Owner";
+        if (!map[o]) {
+          map[o] = { name: o, contact: b.contact || "", boats: [], totalFee: 0, totalPaid: 0 };
+        }
+        if (!map[o].contact && b.contact) map[o].contact = b.contact;
+        map[o].boats.push(b);
+        map[o].totalFee += (Number(b.fee) || 0);
+        map[o].totalPaid += (Number(b.paid) || 0);
+      });
+
+      var owners = Object.values(map);
+      if (term) {
+        owners = owners.filter(function(o) {
+          return o.name.toLowerCase().indexOf(term) !== -1 || o.contact.toLowerCase().indexOf(term) !== -1;
+        });
+      }
+      owners.sort(function(a, b) {
+        if (b.boats.length !== a.boats.length) return b.boats.length - a.boats.length;
+        return a.name.localeCompare(b.name);
+      });
+
+      var container = document.getElementById("ownerListContainer");
+      if (owners.length === 0) {
+        container.innerHTML = '<div class="p-6 text-center text-slate-400 text-xs font-semibold">No owners found.</div>';
+        return;
+      }
+
+      var html = owners.map(function(o) {
+        var owed = Math.max(0, o.totalFee - o.totalPaid);
+        var boatBadges = o.boats.map(function(b) {
+          var subBadge = (b.sub && b.sub !== "FULL") ? '<span class="text-[9px] font-bold px-1 rounded bg-blue-100 text-blue-800">Side ' + b.sub + '</span>' : '';
+          return '<div class="flex items-center justify-between py-1.5 px-2 bg-white rounded-lg border border-slate-200 text-xs">' +
+            '<div class="flex items-center gap-1.5">' +
+              '<span class="font-bold px-1 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">' + esc(b.boatClass) + '</span>' +
+              '<span class="font-bold text-slate-800">' + esc(b.boatName) + '</span>' +
+              '<span class="font-mono text-blue-700 text-[11px] font-bold">' + esc(slotId(b)) + '</span>' +
+              subBadge +
+            '</div>' +
+            '<div class="flex items-center gap-1.5">' +
+              badge(baseStatus(b)) +
+              '<button type="button" onclick="jumpTo(\'' + b.id + '\')" class="text-blue-600 font-bold hover:underline text-[11px]">Show</button>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+
+        return '<div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">' +
+          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-1.5 border-b border-slate-200">' +
+            '<div>' +
+              '<div class="flex items-center gap-2">' +
+                '<h3 class="font-bold text-sm text-slate-900">' + esc(o.name) + '</h3>' +
+                '<span class="px-2 py-0.5 text-[10px] font-black rounded-full bg-blue-100 text-blue-800">' + o.boats.length + ' ' + (o.boats.length === 1 ? 'boat' : 'boats') + '</span>' +
+              '</div>' +
+              (o.contact ? '<div class="text-[11px] text-slate-500">Tel: <a class="text-blue-600 font-semibold" href="tel:' + esc(o.contact) + '">' + esc(o.contact) + '</a></div>' : '') +
+            '</div>' +
+            '<div class="flex items-center justify-between sm:justify-end gap-3 text-xs mt-1 sm:mt-0">' +
+              '<div class="text-right">' +
+                '<span class="text-slate-400 text-[10px] uppercase font-bold">Balance:</span> ' +
+                '<span class="' + (owed > 0 ? 'text-rose-600 font-black' : 'text-emerald-600 font-bold') + '">' + hk(owed) + '</span>' +
+              '</div>' +
+              '<button type="button" onclick="filterByOwner(\'' + esc(o.name) + '\')" class="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700">Filter</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="space-y-1">' + boatBadges + '</div>' +
+        '</div>';
+      }).join("");
+
+      container.innerHTML = html;
+    }
+
+    /* ----------------- RACK SETTINGS LOGIC ----------------- */
+    function openSettingsModal() {
+      settingsLoc = currentLoc;
+      renderSettingsModal();
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() {
+      document.getElementById("settingsModal").classList.add("hidden");
+      renderAll();
+    }
+    function selectSettingsLoc(id) {
+      settingsLoc = id;
+      renderSettingsModal();
+    }
+
+    function renderSettingsModal() {
+      var tabsBox = document.getElementById("settingsTabs");
+      tabsBox.innerHTML = layout.map(function(loc) {
+        var on = loc.id === settingsLoc;
+        return '<button type="button" onclick="selectSettingsLoc(\'' + loc.id + '\')" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ' + (on ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-300") + '">' + esc(loc.name) + '</button>';
+      }).join("");
+
+      var loc = locById(settingsLoc);
+      if (!loc) {
+        settingsLoc = layout[0].id;
+        loc = layout[0];
+      }
+
+      var body = document.getElementById("settingsShedBody");
+      var html = '<div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">';
+      html += '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">';
+      html += '<div><label class="block text-xs font-bold text-slate-600 mb-1">Name</label><input type="text" id="cfgShedName" value="' + esc(loc.name) + '" onchange="updateShedName(this.value)" class="w-full border rounded-xl px-2.5 py-1.5 text-xs bg-white font-bold" /></div>';
+      html += '<div><label class="block text-xs font-bold text-slate-600 mb-1">Code</label><input type="text" id="cfgShedId" value="' + esc(loc.id) + '" onchange="updateShedId(this.value)" class="w-full border rounded-xl px-2.5 py-1.5 text-xs bg-white font-mono font-bold" /></div>';
+      html += '<div class="flex items-center justify-between pb-1"><label class="flex items-center gap-1.5 text-xs font-bold text-slate-700"><input type="checkbox" ' + (loc.outdoor ? "checked" : "") + ' onchange="updateShedOutdoor(this.checked)" /> Outdoor</label><button type="button" onclick="deleteCurrentShed()" class="text-xs text-rose-600 font-bold hover:underline">Delete Shed</button></div>';
+      html += '</div></div>';
+
+      html += '<div class="space-y-2">';
+      html += '<div class="flex items-center justify-between"><h3 class="font-bold text-xs text-slate-700 uppercase tracking-wider">Racks in ' + esc(loc.name) + '</h3><button type="button" onclick="addNewRack()" class="px-2.5 py-1 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold rounded-lg hover:bg-blue-100">+ Add Rack</button></div>';
+      html += '<div class="border rounded-xl overflow-hidden bg-white"><table class="w-full text-left text-xs">';
+      html += '<thead class="bg-slate-100 text-slate-500 uppercase font-bold border-b"><tr><th class="py-2 px-2.5">#</th><th class="py-2 px-2.5">Rack ID</th><th class="py-2 px-2.5">Layers</th><th class="py-2 px-2.5">Boats</th><th class="py-2 px-2.5 text-right">Action</th></tr></thead>';
+      html += '<tbody class="divide-y divide-slate-100 font-medium">';
+
+      loc.racks.forEach(function(r, idx) {
+        var boatCount = boats.filter(function(b){ return b.bh === loc.id && b.rack === r.id; }).length;
+        html += '<tr>';
+        html += '<td class="py-2 px-2.5 text-slate-400 font-mono">' + (idx + 1) + '</td>';
+        html += '<td class="py-2 px-2.5"><input type="text" value="' + esc(r.id) + '" onchange="renameRackId(\'' + esc(r.id) + '\', this.value)" class="border rounded-lg px-2 py-1 text-xs font-bold text-slate-800 w-24 font-mono" /></td>';
+        html += '<td class="py-2 px-2.5"><select onchange="updateRackLayers(\'' + esc(r.id) + '\', this.value)" class="border rounded-lg px-1.5 py-1 text-xs bg-white font-bold">';
+        [2, 3, 4, 5, 6, 7].forEach(function(lvl) {
+          html += '<option value="' + lvl + '" ' + (lvl === r.layers ? "selected" : "") + '>' + lvl + ' layers</option>';
+        });
+        html += '</select></td>';
+        html += '<td class="py-2 px-2.5">' + (boatCount > 0 ? '<span class="font-bold text-blue-700">' + boatCount + '</span>' : '<span class="text-slate-400">0</span>') + '</td>';
+        html += '<td class="py-2 px-2.5 text-right"><button type="button" onclick="deleteRack(\'' + esc(r.id) + '\')" class="text-rose-600 hover:underline font-bold">Del</button></td>';
+        html += '</tr>';
+      });
+
+      html += '</tbody></table></div></div>';
+      body.innerHTML = html;
+    }
+
+    function updateShedName(val) {
+      var loc = locById(settingsLoc);
+      if (!loc || !val.trim()) return;
+      loc.name = val.trim();
+      save();
+      renderSettingsModal();
+      renderLocButtons();
+    }
+
+    function updateShedId(newId) {
+      newId = newId.trim().toUpperCase();
+      var loc = locById(settingsLoc);
+      if (!loc || !newId || newId === loc.id) return;
+      if (layout.some(function(l){ return l.id === newId; })) {
+        alert("Shed ID already exists.");
+        renderSettingsModal();
+        return;
+      }
+      var oldId = loc.id;
+      loc.id = newId;
+      boats.forEach(function(b) {
+        if (b.bh === oldId) b.bh = newId;
+      });
+      if (currentLoc === oldId) currentLoc = newId;
+      settingsLoc = newId;
+      save();
+      renderSettingsModal();
+      renderLocButtons();
+    }
+
+    function updateShedOutdoor(checked) {
+      var loc = locById(settingsLoc);
+      if (!loc) return;
+      loc.outdoor = checked;
+      save();
+      renderSettingsModal();
+      renderLocButtons();
+    }
+
+    function addNewShed() {
+      var nextNum = layout.length + 1;
+      var newId = "BH" + nextNum;
+      while (layout.some(function(l){ return l.id === newId; })) {
+        nextNum++;
+        newId = "BH" + nextNum;
+      }
+      layout.push({
+        id: newId,
+        name: "Boathouse " + nextNum,
+        outdoor: false,
+        racks: [{ id: "R1", layers: 5 }, { id: "R2", layers: 5 }, { id: "R3", layers: 5 }]
+      });
+      settingsLoc = newId;
+      save();
+      renderSettingsModal();
+      renderLocButtons();
+    }
+
+    function deleteCurrentShed() {
+      if (layout.length <= 1) {
+        alert("Keep at least one shed.");
+        return;
+      }
+      var loc = locById(settingsLoc);
+      var boatCount = boats.filter(function(b){ return b.bh === loc.id; }).length;
+      if (boatCount > 0 && !confirm(boatCount + " boats are in " + loc.name + ". Delete shed and boats?")) return;
+      boats = boats.filter(function(b){ return b.bh !== loc.id; });
+      layout = layout.filter(function(l){ return l.id !== loc.id; });
+      settingsLoc = layout[0].id;
+      currentLoc = layout[0].id;
+      save();
+      renderSettingsModal();
+      renderLocButtons();
+    }
+
+    function addNewRack() {
+      var loc = locById(settingsLoc);
+      if (!loc) return;
+      var prefix = loc.outdoor ? "OR" : "R";
+      var nextNum = loc.racks.length + 1;
+      var newRackId = prefix + nextNum;
+      while (loc.racks.some(function(r){ return r.id === newRackId; })) {
+        nextNum++;
+        newRackId = prefix + nextNum;
+      }
+      loc.racks.push({ id: newRackId, layers: 5 });
+      save();
+      renderSettingsModal();
+    }
+
+    function renameRackId(oldRackId, newRackId) {
+      newRackId = newRackId.trim();
+      var loc = locById(settingsLoc);
+      if (!loc || !newRackId || oldRackId === newRackId) return;
+      if (loc.racks.some(function(r){ return r.id === newRackId; })) {
+        alert("Rack ID already exists in this shed.");
+        renderSettingsModal();
+        return;
+      }
+      var r = rackById(loc, oldRackId);
+      if (r) r.id = newRackId;
+      boats.forEach(function(b) {
+        if (b.bh === loc.id && b.rack === oldRackId) b.rack = newRackId;
+      });
+      save();
+      renderSettingsModal();
+    }
+
+    function updateRackLayers(rackId, layers) {
+      layers = Number(layers);
+      var loc = locById(settingsLoc);
+      if (!loc) return;
+      var r = rackById(loc, rackId);
+      if (r) r.layers = layers;
+      save();
+      renderSettingsModal();
+    }
+
+    function deleteRack(rackId) {
+      var loc = locById(settingsLoc);
+      if (!loc) return;
+      var boatCount = boats.filter(function(b){ return b.bh === loc.id && b.rack === rackId; }).length;
+      if (boatCount > 0 && !confirm(boatCount + " boats are on rack " + rackId + ". Remove anyway?")) return;
+      loc.racks = loc.racks.filter(function(r){ return r.id !== rackId; });
+      save();
+      renderSettingsModal();
+    }
+
+    function resetToFactoryLayout() {
+      if (!confirm("Reset to default layout?")) return;
+      layout = defaultLayout();
+      settingsLoc = layout[0].id;
+      currentLoc = layout[0].id;
+      save();
+      renderSettingsModal();
+      renderLocButtons();
+    }
+
+    /* ----------------- CORE DATA & MODAL ----------------- */
+    function fillPlaces(bh) {
+      document.getElementById("fBh").innerHTML = layout.map(function (l) {
+        return '<option value="' + l.id + '">' + esc(l.name) + "</option>";
+      }).join("");
+      document.getElementById("fBh").value = bh || currentLoc;
+      fillRacks();
+    }
+    function fillRacks() {
+      var loc = locById(document.getElementById("fBh").value);
+      var keep = document.getElementById("fRack").value;
+      if (!loc || !loc.racks || loc.racks.length === 0) {
+        document.getElementById("fRack").innerHTML = '<option value="">(No racks)</option>';
+        fillTiers();
+        return;
+      }
+      document.getElementById("fRack").innerHTML = loc.racks.map(function (r) {
+        return '<option value="' + r.id + '">' + esc(rackName(loc, r)) + " · " + r.layers + " layers</option>";
+      }).join("");
+      if (loc.racks.some(function (r) { return r.id === keep; })) document.getElementById("fRack").value = keep;
+      fillTiers();
+    }
+    function fillTiers() {
+      var loc = locById(document.getElementById("fBh").value);
+      var rack = loc && rackById(loc, document.getElementById("fRack").value);
+      var keep = document.getElementById("fTier").value;
+      var html = "";
+      var layers = rack ? rack.layers : 5;
+      for (var n = layers; n >= 1; n--) html += '<option value="T' + n + '">' + esc(tierWords(layers, n)) + "</option>";
+      document.getElementById("fTier").innerHTML = html;
+      if (keep && tierNum(keep) <= layers) document.getElementById("fTier").value = keep;
+      checkShelfOccupancy();
+      updateSentence();
+    }
+
+    function getSelectedSub() {
+      var radios = document.getElementsByName("fSub");
+      for (var i = 0; i < radios.length; i++) {
+        if (radios[i].checked) return radios[i].value;
+      }
+      return "FULL";
+    }
+
+    function setSelectedSub(val) {
+      var radios = document.getElementsByName("fSub");
+      for (var i = 0; i < radios.length; i++) {
+        radios[i].checked = (radios[i].value === val);
+      }
+    }
+
+    function checkShelfOccupancy() {
+      var bh = document.getElementById("fBh").value;
+      var rack = document.getElementById("fRack").value;
+      var tier = document.getElementById("fTier").value;
+      var editId = document.getElementById("editId").value;
+      var existing = boats.filter(function(b){
+        return b.id !== editId && b.bh === bh && b.rack === rack && b.tier === tier;
+      });
+
+      var msgBox = document.getElementById("shelfStatusMsg");
+      if (existing.length === 0) {
+        msgBox.innerHTML = "Shelf is empty. Choose Whole Arm or Side A/B.";
+      } else if (existing.length === 1 && (!existing[0].sub || existing[0].sub === "FULL")) {
+        msgBox.innerHTML = '<span class="text-rose-700 font-bold">Occupied: ' + esc(existing[0].boatName) + ' (' + esc(existing[0].owner) + ') has the whole arm.</span>';
+      } else {
+        var taken = existing.map(function(x){ return "Side " + x.sub + ": " + x.boatName + " (" + x.owner + ")"; }).join(" | ");
+        msgBox.innerHTML = '<span class="text-indigo-800 font-bold">Shared: ' + esc(taken) + '</span>';
+      }
+    }
+
+    function updateSentence() {
+      var loc = locById(document.getElementById("fBh").value);
+      var rack = loc && rackById(loc, document.getElementById("fRack").value);
+      var tier = document.getElementById("fTier").value || "T1";
+      var sub = getSelectedSub();
+      var subTxt = (sub !== "FULL") ? " · " + subSlotWord(sub) : "";
+
+      if (loc && rack) {
+        document.getElementById("placeSentence").textContent = loc.name + " · " + rackName(loc, rack) + " · " + tierWords(rack.layers, tierNum(tier)) + subTxt;
+      } else {
+        document.getElementById("placeSentence").textContent = "";
+      }
+      var cls = document.getElementById("fClass").value;
+      document.getElementById("placeWarn").textContent = ["8+", "4x", "4+", "4-"].indexOf(cls) !== -1 && tierNum(tier) >= 5 ? "Heavy boat: bottom shelf recommended." : "";
+    }
+
+    function openModal(bh, rack, tier, sub) {
+      document.getElementById("boatForm").reset();
+      document.getElementById("editId").value = "";
+      document.getElementById("modalTitle").textContent = "Add Boat & Fee";
+      document.getElementById("btnDelete").classList.add("hidden");
+      document.getElementById("history").innerHTML = "";
+      fillPlaces(bh || currentLoc);
+      if (rack) document.getElementById("fRack").value = rack;
+      fillTiers();
+      if (tier) document.getElementById("fTier").value = tier;
+      setSelectedSub(sub || "FULL");
+      document.getElementById("fPeriod").value = periodNow();
+      document.getElementById("fDue").value = "2026-11-30";
+      document.getElementById("fAdd").value = 0;
+      checkShelfOccupancy();
+      updateSentence();
+      document.getElementById("modal").classList.remove("hidden");
+    }
+
+    function editRecord(id) {
+      if (wall) return;
+      var b = boats.filter(function (x) { return x.id === id; })[0];
+      if (!b) return;
+      openModal(b.bh, b.rack, b.tier, b.sub || "FULL");
+      document.getElementById("editId").value = b.id;
+      document.getElementById("modalTitle").textContent = "Edit " + slotId(b);
+      document.getElementById("btnDelete").classList.remove("hidden");
+      document.getElementById("fClass").value = b.boatClass;
+      document.getElementById("fName").value = b.boatName;
+      document.getElementById("fBrand").value = b.brand || "";
+      document.getElementById("fOwner").value = b.owner;
+      document.getElementById("fPhone").value = b.contact || "";
+      document.getElementById("fPeriod").value = b.period || "";
+      document.getElementById("fFee").value = b.fee;
+      document.getElementById("fPaid").value = b.paid;
+      document.getElementById("fDue").value = b.dueDate || "";
+      document.getElementById("fPayDate").value = b.payDate || "";
+      document.getElementById("fRef").value = b.ref || "";
+      document.getElementById("fNotes").value = b.notes || "";
+      document.getElementById("fCover").checked = !!b.cover;
+      document.getElementById("fAdd").value = 0;
+      setSelectedSub(b.sub || "FULL");
+      document.getElementById("history").innerHTML = (b.payments || []).map(function (p) {
+        return "<div>" + esc(p.date) + " · " + hk(p.amount) + " · " + esc(p.ref || "") + "</div>";
+      }).join("");
+      checkShelfOccupancy();
+      updateSentence();
+    }
+    function closeModal() { document.getElementById("modal").classList.add("hidden"); }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      var id = document.getElementById("editId").value;
+      var old = boats.filter(function (b) { return b.id === id; })[0];
+      var add = Number(document.getElementById("fAdd").value) || 0;
+      var subChoice = getSelectedSub();
+
+      var record = {
+        id: id || uid(),
+        bh: document.getElementById("fBh").value,
+        rack: document.getElementById("fRack").value,
+        tier: document.getElementById("fTier").value,
+        sub: subChoice,
+        boatClass: document.getElementById("fClass").value,
+        boatName: document.getElementById("fName").value.trim(),
+        brand: document.getElementById("fBrand").value.trim(),
+        owner: document.getElementById("fOwner").value.trim(),
+        contact: document.getElementById("fPhone").value.trim(),
+        period: document.getElementById("fPeriod").value.trim(),
+        fee: Number(document.getElementById("fFee").value) || 0,
+        paid: (Number(document.getElementById("fPaid").value) || 0) + add,
+        dueDate: document.getElementById("fDue").value,
+        payDate: add > 0 ? (document.getElementById("fPayDate").value || todayStr()) : document.getElementById("fPayDate").value,
+        ref: document.getElementById("fRef").value.trim(),
+        notes: document.getElementById("fNotes").value.trim(),
+        cover: document.getElementById("fCover").checked,
+        payments: old && old.payments ? old.payments.slice() : []
+      };
+      if (add > 0) record.payments.push({ date: record.payDate || todayStr(), amount: add, ref: record.ref });
+
+      var onSameTier = boats.filter(function (b) {
+        return b.id !== record.id && b.bh === record.bh && b.rack === record.rack && b.tier === record.tier;
+      });
+
+      if (subChoice === "FULL" && onSameTier.length > 0) {
+        alert("Conflict: Shelf is occupied by " + onSameTier.map(function(x){ return x.boatName; }).join(" and ") + ". Switch to Side A or B to share this shelf.");
+        return;
+      }
+
+      var fullHolder = onSameTier.filter(function(x){ return !x.sub || x.sub === "FULL"; })[0];
+      if (fullHolder) {
+        alert("Conflict: " + fullHolder.boatName + " currently occupies the whole shelf. Edit it to Side A or B first.");
+        return;
+      }
+
+      var sameSubHolder = onSameTier.filter(function(x){ return x.sub === subChoice; })[0];
+      if (sameSubHolder) {
+        alert("Conflict: Side " + subChoice + " is already occupied by " + sameSubHolder.boatName + ".");
+        return;
+      }
+
+      if (old) boats = boats.map(function (b) { return b.id === old.id ? record : b; });
+      else boats.push(record);
+
+      currentLoc = record.bh;
+      highlight = record.id;
+      save();
+      closeModal();
+      switchTab("map");
+      renderAll();
+      flash(record.boatName + " · " + placeLine(record));
+    }
+
+    function deleteCurrent() {
+      var id = document.getElementById("editId").value;
+      var b = boats.filter(function (x) { return x.id === id; })[0];
+      if (b && confirm("Remove " + b.boatName + "?")) {
+        boats = boats.filter(function (x) { return x.id !== id; });
+        save();
+        closeModal();
+        renderAll();
+      }
+    }
+    function clearSamples() {
+      if (!confirm("Clear sample fleet?")) return;
+      boats = [];
+      exampleMode = false;
+      save();
+      renderAll();
+    }
+    function hideNote() { hideBanner = true; save(); renderAll(); }
+    
+    function flash(msg) {
+      var el = document.getElementById("flash");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(flash.t);
+      flash.t = setTimeout(function () { el.classList.add("hidden"); }, 3500);
+    }
+
+    function copySummary() {
+      var lines = ["Boathouse rack update (" + todayStr() + ")", ""];
+      layout.forEach(function (loc) {
+        lines.push(loc.name);
+        var here = boats.filter(function (b) { return b.bh === loc.id; });
+        if (!here.length) lines.push("  (empty)");
+        here.forEach(function (b) {
+          lines.push("  " + placeLine(b) + ": " + b.boatClass + " " + b.boatName + " — " + b.owner + " — " + statusText(b));
+        });
+        lines.push("");
+      });
+      var text = lines.join("\n");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { flash("Copied to clipboard for WhatsApp!"); });
+      } else {
+        prompt("Copy text:", text);
+      }
+    }
+
+    function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+    function exportToCSV() {
+      var headers = ["Place", "Slot ID", "Shelf Position", "Layers on rack", "Class", "Boat name", "Brand", "Owner", "Phone", "Period", "Fee", "Paid", "Balance", "Status", "Due date", "Payment date", "Receipt", "Cover checked", "Notes"];
+      var rows = boats.map(function (b) {
+        var loc = locById(b.bh);
+        var rack = loc && rackById(loc, b.rack);
+        return [placeLine(b), slotId(b), subSlotWord(b.sub), rack ? rack.layers : "", b.boatClass, b.boatName, b.brand, b.owner, b.contact, b.period, b.fee, b.paid, Math.max(0, balance(b)), statusText(b), b.dueDate, b.payDate, b.ref, b.cover ? "Yes" : "", b.notes].map(csvCell).join(",");
+      });
+      var csv = "\uFEFF" + headers.map(csvCell).join(",") + "\n" + rows.join("\n");
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "STRC_Boathouse_Tracker.csv";
+      a.click();
+    }
+
+    /* ----------------- CLOUD CONFIG LOGIC ----------------- */
+    function openCloudModal() {
+      document.getElementById("cloudUrlInput").value = cloudUrl;
+      document.getElementById("cloudModal").classList.remove("hidden");
+    }
+    function closeCloudModal() {
+      document.getElementById("cloudModal").classList.add("hidden");
+    }
+    function saveCloudUrl() {
+      var url = document.getElementById("cloudUrlInput").value.trim();
+      cloudUrl = url;
+      localStorage.setItem(CLOUD_KEY, url);
+      updateSyncStatus();
+      closeCloudModal();
+      if (url) syncWithCloud(false);
+    }
+    function pushToCloudNow() {
+      if (!cloudUrl) {
+        alert("Please enter a Google Web App URL first.");
+        return;
+      }
+      var payload = { boats: boats, layout: layout, exampleMode: exampleMode, hideBanner: hideBanner, lastModified: new Date().toISOString() };
+      pushToCloud(payload);
+      closeCloudModal();
+    }
+
+    init();
+    renderAll();
+  </script>
+</body>
+</html>
